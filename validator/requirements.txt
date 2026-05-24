@@ -1,0 +1,12 @@
+# DenseNeXt — Validation Dependencies
+# ====================================
+
+# Core
+torch>=2.0.0
+torchvision>=0.15.0          # Only needed for DenseNet-121 comparison
+
+# Testing
+pytest>=7.0.0
+
+# MAC counting (optional, for profiling)
+fvcore>=0.1.5                # install via: pip install fvcore

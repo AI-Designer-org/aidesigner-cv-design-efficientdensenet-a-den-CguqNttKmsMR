@@ -1,0 +1,214 @@
+{
+  "task_level": "level_2",
+  "domain": "CV",
+  "upstream_contract_present": true,
+  "contract_traceability": [
+    "research.md: Lifecycle contract specifies research question, novelty claims, baseline requirements, evaluation requirements, and blocking unknowns",
+    "ARCHITECTURE.md: Full traceability table mapping each research claim to architecture decisions and validation hooks",
+    "model.py: DenseNeXtConfig, DenseNeXt, and model presets (T/S/B) faithfully implement the architect's specification",
+    "smoke_test.py: Coder-stage smoke test validates shape correctness and basic gradient flow"
+  ],
+  "baseline_status": [
+    "DenseNet-121: Comparison script available (profile_model.py --compare-densenet). Full training comparison requires ImageNet run.",
+    "RDNet-tiny: Comparison NOT implemented (requires external codebase and weights)",
+    "ConvNeXt-T: Comparison NOT implemented (requires external codebase and weights)",
+    "VoVNet-style OSA: Comparison NOT implemented"
+  ],
+  "claim_status_summary": {
+    "grounded": [
+      "Fixed-bottleneck ABDL decouples spatial mixing cost from input channel count",
+      "LN+GELU pre-activation improves training stability (ConvNeXt, RDNet)",
+      "SE provides channel attention with modest cost (SENet, 2018)",
+      "LayerNorm eliminates sync-BN communication overhead"
+    ],
+    "hypothesis": [
+      "CSP split halves effective channel growth without accuracy loss >1%",
+      "Training throughput reaches 2-2.5× DenseNet-121",
+      "GELU > ReLU for small DenseNet variant",
+      "Stochastic depth improves generalization for sub-10M models"
+    ],
+    "TODO_unverified": [
+      "Recalibrated Transition preserves more information than standard compression",
+      "Stochastic depth + CSP provides synergistic regularization",
+      "Accuracy target ≥72.6% achievable at 6.3M params",
+      "Cell-level dense connections (FDNet alternative) outperform CSP approach",
+      "SE earns its 8% param overhead on ImageNet accuracy"
+    ]
+  },
+  "scores": {
+    "novelty": {
+      "score": 4,
+      "evidence": [
+        "ABDL with fixed-B bottleneck decoupled from C_in is a novel DenseNet contribution (research.md §4.1)",
+        "CSP within dense connectivity is not explored in RDNet or any existing sub-10M DenseNet",
+        "Combination of LN+GELU+SE+stochastic depth in a CSP-dense block is novel for sub-10M architectures"
+      ],
+      "concerns": [
+        "CSPNet (CVPR 2020) already uses CSP in non-dense architectures — the novelty is the application to dense blocks specifically",
+        "ConvNeXt-style pre-activation pattern (LN+GELU) is not novel in isolation",
+        "Novelty verification requires literature review confirmation that no prior sub-10M DenseNet with CSP+fixed-B exists"
+      ]
+    },
+    "experimental_comprehensiveness": {
+      "score": 2,
+      "evidence": [
+        "test_model.py: 45+ pytest tests covering shapes, gradients, numerics, CV invariance, config validation, parameter counts",
+        "benchmarks.py: Feature diversity (SVD), translation stability, noise robustness, param efficiency, growth profile",
+        "run_ablations.py: 14 named single-field ablations defined and executable",
+        "profile_model.py: MAC measurement, throughput benchmarking, GPU memory profiling, DenseNet-121 comparison"
+      ],
+      "concerns": [
+        "No ImageNet training run — accuracy and training throughput claims cannot be verified without this",
+        "No comparison with RDNet-tiny or ConvNeXt-T (external baselines not integrated)",
+        "No VoVNet-style OSA baseline to distinguish tiered/CSP dense from one-shot aggregation",
+        "Stochastic depth ablation defined but not tested with actual training (requires ImageNet run)",
+        "No MAC measurement for individual layers (only total via fvcore)"
+      ]
+    },
+    "theoretical_foundation": {
+      "score": 4,
+      "evidence": [
+        "Detailed complexity analysis in research.md §5 comparing O(L²·k²) vs O(B·C_in + constant) per layer",
+        "Parameter count verified to match theoretical estimate (6.3M vs 6.34M target, <1% error)",
+        "DWConv fixed-B independence empirically verified in test_model.py (test_abdl_bottleneck_independence)",
+        "Concat growth profile benchmark verifies linear (not quadratic) channel accumulation",
+        "Channel growth through blocks verified via hook-based test in test_model.py"
+      ],
+      "concerns": [
+        "MAC-to-throughput translation depends on GPU-specific kernel efficiency not captured in theory",
+        "SE overhead vs benefit tradeoff is architecture- and dataset-dependent, not theoretically bounded",
+        "The relationship between CSP ratio and gradient flow quality is not formally analyzed"
+      ]
+    },
+    "result_analysis": {
+      "score": 1,
+      "evidence": [
+        "Parameter counts verified for all three variants (T: 1.75M, S: 6.3M, B: 7.5M)",
+        "Feature diversity (SVD effective rank) benchmark runs and reports on untrained model",
+        "Translation stability benchmark reports agreement rates for various shifts"
+      ],
+      "concerns": [
+        "No ImageNet accuracy result — the entire accuracy hypothesis is untested",
+        "No training throughput numbers on A100 — cannot validate 2× throughput claim",
+        "No peak memory measurement at batch=128 on A100 (CUDA-only test, hardware dependent)",
+        "All benchmarks run on untrained (random weight) models — results are not meaningful for accuracy claims",
+        "No ablation results from actual training — only parameter/MAC deltas reported"
+      ]
+    },
+    "implementation_reproducibility": {
+      "score": 4,
+      "evidence": [
+        "Complete implementation with clear module boundaries (layers.py, backbone.py, head.py, model.py)",
+        "DenseNeXtConfig dataclass with validation in __post_init__",
+        "Three preset configurations (tiny, small, base) with documented expected param counts",
+        "All tests runnable with single commands: pytest, python benchmarks.py, python run_ablations.py",
+        "bfloat16 and fp16 forward tested numerically stable",
+        "Gradient checkpointing produces identical forward output (verified in test)",
+        "Deterministic output verified"
+      ],
+      "concerns": [
+        "requirements.txt does not specify versions (fvcore, torchvision are optional dependencies)",
+        "DenseNet-121 comparison requires torchvision (not in base requirements)",
+        "Training recipe in ARCHITECTURE.md §8 is not codified as a training script — would need translation to actual training loop",
+        "Gradient checkpointing use_checkpoint parameter is per-forward-call, not configured in DenseNeXtConfig"
+      ]
+    },
+    "writing_readiness": {
+      "score": 4,
+      "evidence": [
+        "research.md: Clear problem statement, related work with gap analysis, detailed architecture, complexity analysis, falsification conditions",
+        "ARCHITECTURE.md: Comprehensive design rationale (§6 Justification of Every Design Decision), traceability table, ablation justification, risk analysis",
+        "All modules have docstrings explaining design rationale and inductive biases",
+        "Every design decision in ARCHITECTURE.md has a 'why' explanation with alternatives considered"
+      ],
+      "concerns": [
+        "No experiment results to report — the paper would be 'proposed architecture + theoretical analysis' only",
+        "No ablation results table — all ablation claims would be 'TODO' in a paper draft",
+        "The writing is thorough but lacks quantitative evidence for the core performance claims",
+        "No comparison table with baselines on actual metrics (accuracy, throughput, memory)"
+      ]
+    }
+  },
+  "blocking_gaps": [
+    {
+      "code": "baseline_not_beaten",
+      "description": "No ImageNet accuracy or throughput numbers — cannot claim DenseNeXt beats DenseNet-121 on any metric",
+      "severity": "critical",
+      "affected_claims": ["CSP split without accuracy loss >1%", "Training throughput ≥2× DenseNet-121", "Accuracy ≥72.6%"]
+    },
+    {
+      "code": "coverage_gap",
+      "description": "RDNet-tiny and ConvNeXt-T baseline comparisons are not implemented",
+      "severity": "high",
+      "affected_claims": ["Differentiation from closest prior art (RDNet)"]
+    },
+    {
+      "code": "claim_not_grounded",
+      "description": "SE earns its 8% param overhead — no ablation conducted on actual training",
+      "severity": "high",
+      "affected_claims": ["SE channel attention improves accuracy at modest cost"]
+    },
+    {
+      "code": "novelty_unverified",
+      "description": "Literature review claims novelty of sub-10M modern DenseNet but has not checked all concurrent work (e.g., any 2025/2026 lightweight architectures)",
+      "severity": "medium",
+      "affected_claims": ["Novel combination of CSP + ABDL + LN sub-10M"]
+    },
+    {
+      "code": "ablation_missing",
+      "description": "CSP ratio sweep, SE ratio sweep, bottleneck B sweep, activation sweep — all defined but none executed with training results",
+      "severity": "high",
+      "affected_claims": ["CSP without >1% accuracy loss", "Optimal B selection", "GELU vs ReLU"]
+    },
+    {
+      "code": "benchmark_not_executable",
+      "description": "Full ImageNet training benchmark requires A100 GPU and ~7 days — not feasible in current validation environment",
+      "severity": "critical",
+      "affected_claims": ["All accuracy and throughput claims"]
+    }
+  ],
+  "recommended_next_experiments": [
+    {
+      "priority": 1,
+      "experiment": "Miniature training: train DenseNeXt-T on CIFAR-100 for 200 epochs to establish baselines and verify CSP + SE ablations at smaller scale",
+      "rationale": "CIFAR-100 runs in hours on a single GPU. Verifies that CSP doesn't cause >2% accuracy drop before committing to ImageNet.",
+      "tools_required": ["Single GPU (any)", "PyTorch", "CIFAR-100 dataset (torchvision)"],
+      "time_estimate": "2-4 hours"
+    },
+    {
+      "priority": 2,
+      "experiment": "A100 throughput benchmark: run profile_model.py on A100-80GB with batch=128 to measure images/sec vs DenseNet-121",
+      "rationale": "Validates the core throughput claim before expensive ImageNet training",
+      "tools_required": ["A100-80GB GPU"],
+      "time_estimate": "30 minutes"
+    },
+    {
+      "priority": 3,
+      "experiment": "RDNet-tiny throughput: port RDNet-tiny to the same profiling harness and compare throughput at iso-batch-size",
+      "rationale": "Differentiates from closest prior art on the throughput dimension",
+      "tools_required": ["A100 GPU", "RDNet codebase"],
+      "time_estimate": "2 hours"
+    },
+    {
+      "priority": 4,
+      "experiment": "CSP ratio ablation on CIFAR-100: test csp_ratio ∈ {0.5, 0.7, 0.8, 1.0} with identical training",
+      "rationale": "Tests the core hypothesis 'CSP halves compute without >1% accuracy loss' at lower cost",
+      "tools_required": ["Single GPU"],
+      "time_estimate": "8-12 hours (for 4 runs)"
+    },
+    {
+      "priority": 5,
+      "experiment": "Full ImageNet training (300 epochs): primary research target",
+      "rationale": "Required to validate all accuracy and throughput claims",
+      "tools_required": ["8× A100 GPU node", "ImageNet-1K dataset"],
+      "time_estimate": "5-7 days"
+    },
+    {
+      "priority": 6,
+      "experiment": "VoVNet-style OSA baseline: implement OSA by setting num_layers=1 and k = growth_rate*L per block",
+      "rationale": "Tests whether dense connections within CSP path are necessary or OSA matches performance",
+      "tools_required": ["GPU for training"],
+      "time_estimate": "2-3 days (including training)"
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+- prioritize training throughput. 
+- target accuracy ImageNet top-1 within 2% of DenseNet-121
